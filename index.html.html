@@ -1,0 +1,1692 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Apex Deriv Nexus — Live Trading Bot & Market Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <script src="https://unpkg.com/lightweight-charts@4.2.2/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    body {
+      background-color: #050811;
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -20%, rgba(14, 165, 233, 0.14), transparent),
+        radial-gradient(ellipse 60% 40% at 100% 0%, rgba(245, 158, 11, 0.06), transparent);
+      min-height: 100vh;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #070c18; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #38bdf8; }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.6); }
+      70% { box-shadow: 0 0 0 10px rgba(56, 189, 248, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+    }
+    .pulse-ring { animation: pulseRing 1.4s cubic-bezier(0.24, 0, 0.38, 1) infinite; }
+  </style>
+</head>
+<body class="text-slate-100 antialiased selection:bg-sky-500/30">
+
+  <!-- TOP HEADER BAR -->
+  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-[#070C18]/90 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-[1600px] items-center justify-between px-5 py-3">
+      <div class="flex items-center gap-4">
+        <div class="flex items-center gap-3">
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl border border-sky-500/30 bg-gradient-to-br from-sky-500/20 via-blue-600/10 to-amber-500/20 shadow-[0_0_20px_rgba(56,189,248,0.2)]">
+            <svg class="h-5 w-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-base font-bold tracking-wider text-white">APEX DERIV NEXUS</span>
+              <span class="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-widest text-amber-300">PRO</span>
+            </div>
+            <p class="text-[11px] text-slate-400">Institutional Execution & Digit Intelligence</p>
+          </div>
+        </div>
+
+        <div class="hidden items-center gap-2.5 rounded-full border border-slate-800 bg-[#0B1120] px-3 py-1.5 lg:flex">
+          <span id="connDot" class="h-2 w-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="connStatusText" class="text-xs font-medium text-slate-300">Connecting</span>
+          <span id="connModeBadge" class="rounded-full border border-slate-700 bg-slate-800/70 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-300">Public Feed</span>
+          <span id="latencyBadge" class="hidden font-mono text-[11px] text-sky-400"></span>
+        </div>
+      </div>
+
+      <!-- Auth / Account Controls -->
+      <div id="headerAuthArea" class="flex items-center gap-3"></div>
+    </div>
+  </header>
+
+  <!-- MARKET & CONTRACT SELECTOR BAR -->
+  <section class="border-b border-slate-800/80 bg-[#080E1C]/90">
+    <div class="mx-auto flex max-w-[1600px] flex-wrap items-center gap-3 px-5 py-3">
+      <!-- Market Dropdown -->
+      <div class="flex min-w-[260px] flex-1 items-center gap-2 rounded-xl border border-slate-800 bg-[#0B1120] px-3 py-2">
+        <div class="flex-1">
+          <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Deriv Market</label>
+          <select id="marketSelect" class="w-full bg-transparent text-xs font-semibold text-white outline-none"></select>
+        </div>
+      </div>
+
+      <!-- Contract Category Tabs -->
+      <div id="categoryTabs" class="flex flex-wrap items-center gap-1 rounded-xl border border-slate-800 bg-[#0B1120] p-1"></div>
+
+      <!-- Contract Type Dropdown -->
+      <div class="flex min-w-[180px] items-center gap-2 rounded-xl border border-slate-800 bg-[#0B1120] px-3 py-2">
+        <div class="flex-1">
+          <label class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Contract Type</label>
+          <select id="contractTypeSelect" class="w-full bg-transparent text-xs font-semibold text-white outline-none"></select>
+        </div>
+      </div>
+
+      <!-- Duration Controls -->
+      <div id="durationBox" class="flex items-center gap-2 rounded-xl border border-slate-800 bg-[#0B1120] px-3 py-2">
+        <div>
+          <label id="durationRangeLabel" class="block text-[10px] font-semibold uppercase tracking-wider text-slate-400">Duration (1–10)</label>
+          <div class="flex items-center gap-2">
+            <input id="durationInput" type="number" min="1" max="10" value="1" class="w-14 bg-transparent font-mono text-xs font-bold text-white outline-none" />
+            <select id="durationUnitSelect" class="rounded border border-slate-700 bg-[#070C18] px-1.5 py-0.5 text-[11px] font-semibold text-sky-300 outline-none"></select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Extra Conditional Inputs -->
+      <div id="extraContractParams" class="hidden flex items-center gap-2 rounded-xl border border-slate-800 bg-[#0B1120] px-3 py-2"></div>
+    </div>
+  </section>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="mx-auto max-w-[1600px] space-y-5 px-5 py-5">
+    <div class="grid grid-cols-1 gap-5 xl:grid-cols-12">
+      <!-- LEFT 8 COLS: CHART + D-CIRCLES -->
+      <div class="space-y-5 xl:col-span-8">
+        <!-- Live Market Chart -->
+        <div class="overflow-hidden rounded-2xl border border-slate-800/90 bg-[#0B1120] shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800/80 px-4 py-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 id="chartSymbolTitle" class="text-sm font-bold text-white">Volatility 100 (1s) Index</h2>
+                <span id="chartSymbolCode" class="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px] text-slate-300">1HZ100V</span>
+              </div>
+              <div class="mt-0.5 flex items-center gap-2">
+                <span class="relative flex h-2 w-2">
+                  <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-75"></span>
+                  <span class="relative inline-flex h-2 w-2 rounded-full bg-sky-400"></span>
+                </span>
+                <span id="liveSpotPrice" class="font-mono text-lg font-bold text-white">---</span>
+                <span id="liveSpotDelta" class="rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold"></span>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="flex rounded-lg border border-slate-800 bg-[#070C18] p-0.5">
+                <button id="btnModeArea" class="rounded-md bg-sky-500/20 px-2.5 py-1 text-xs font-medium text-sky-300">Area</button>
+                <button id="btnModeCandles" class="rounded-md px-2.5 py-1 text-xs font-medium text-slate-400 hover:text-white">Candles</button>
+              </div>
+              <div id="timeframeGroup" class="hidden rounded-lg border border-slate-800 bg-[#070C18] p-0.5">
+                <button data-tf="60" class="tf-btn rounded-md bg-amber-500/20 px-2 py-1 font-mono text-[11px] font-semibold text-amber-300">1m</button>
+                <button data-tf="120" class="tf-btn rounded-md px-2 py-1 font-mono text-[11px] font-semibold text-slate-400">2m</button>
+                <button data-tf="300" class="tf-btn rounded-md px-2 py-1 font-mono text-[11px] font-semibold text-slate-400">5m</button>
+                <button data-tf="900" class="tf-btn rounded-md px-2 py-1 font-mono text-[11px] font-semibold text-slate-400">15m</button>
+                <button data-tf="3600" class="tf-btn rounded-md px-2 py-1 font-mono text-[11px] font-semibold text-slate-400">1h</button>
+              </div>
+              <button id="btnResizeChart" class="rounded-lg border border-slate-800 bg-[#070C18] px-2.5 py-1.5 text-xs text-slate-300 hover:border-sky-500/50">Standard</button>
+              <button id="btnToggleChart" class="rounded-lg border border-slate-800 bg-[#070C18] px-2.5 py-1.5 text-xs text-slate-300 hover:border-sky-500/50">Hide</button>
+            </div>
+          </div>
+
+          <div id="chartWrapper" class="relative bg-[#070C18]">
+            <div id="chartContainer" class="w-full" style="height: 370px;"></div>
+            <div id="chartLoadingOverlay" class="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-slate-400">
+              Streaming live market data from Deriv...
+            </div>
+          </div>
+        </div>
+
+        <!-- D-Circles & Tick Analysis Dashboard -->
+        <div class="space-y-4 rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 class="text-sm font-bold text-white">D-Circles (0–9) & Live Tick Analysis</h2>
+              <p class="mt-0.5 text-xs text-slate-400">
+                Synced to live tick stream • Analyzing <span id="sampleCountLabel" class="font-mono font-semibold text-sky-300">0</span> ticks
+              </p>
+            </div>
+            <div class="flex items-center gap-1 rounded-xl border border-slate-800 bg-[#070C18] p-1">
+              <span class="px-2 text-[11px] text-slate-400">Sample:</span>
+              <button data-sample="50" class="sample-btn rounded-lg px-2.5 py-1 font-mono text-xs font-semibold text-slate-400">50</button>
+              <button data-sample="100" class="sample-btn rounded-lg bg-sky-500/20 px-2.5 py-1 font-mono text-xs font-semibold text-sky-300">100</button>
+              <button data-sample="500" class="sample-btn rounded-lg px-2.5 py-1 font-mono text-xs font-semibold text-slate-400">500</button>
+              <button data-sample="1000" class="sample-btn rounded-lg px-2.5 py-1 font-mono text-xs font-semibold text-slate-400">1000</button>
+            </div>
+          </div>
+
+          <!-- 10 D-Circles -->
+          <div id="dCirclesGrid" class="grid grid-cols-5 gap-3 sm:grid-cols-10"></div>
+
+          <!-- 4 Live Percentage Meters -->
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <div class="rounded-xl border border-slate-800/80 bg-[#070C18] p-3.5">
+              <div class="mb-2 flex justify-between text-xs font-semibold">
+                <span id="evenPctText" class="text-emerald-400">Even 0.0%</span>
+                <span class="text-[11px] uppercase tracking-wider text-slate-400">Parity</span>
+                <span id="oddPctText" class="text-rose-400">Odd 0.0%</span>
+              </div>
+              <div class="flex h-2.5 overflow-hidden rounded-full bg-slate-800">
+                <div id="evenBar" class="bg-emerald-400 transition-all duration-300" style="width: 50%"></div>
+                <div id="oddBar" class="bg-rose-400 transition-all duration-300" style="width: 50%"></div>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-800/80 bg-[#070C18] p-3.5">
+              <div class="mb-2 flex justify-between text-xs font-semibold">
+                <span id="overPctText" class="text-sky-400">Over 4: 0.0%</span>
+                <span id="equalPctText" class="font-mono text-[10px] text-amber-300">=4: 0.0%</span>
+                <span id="underPctText" class="text-amber-400">Under 4: 0.0%</span>
+              </div>
+              <div class="flex h-2.5 overflow-hidden rounded-full bg-slate-800">
+                <div id="overBar" class="bg-sky-400 transition-all duration-300" style="width: 50%"></div>
+                <div id="equalBar" class="bg-slate-500 transition-all duration-300" style="width: 10%"></div>
+                <div id="underBar" class="bg-amber-400 transition-all duration-300" style="width: 40%"></div>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-800/80 bg-[#070C18] p-3.5">
+              <div class="mb-2 flex justify-between text-xs font-semibold">
+                <span id="risePctText" class="text-emerald-400">Rise 0.0%</span>
+                <span class="text-[11px] uppercase tracking-wider text-slate-400">Tick Delta</span>
+                <span id="fallPctText" class="text-rose-400">Fall 0.0%</span>
+              </div>
+              <div class="flex h-2.5 overflow-hidden rounded-full bg-slate-800">
+                <div id="riseBar" class="bg-emerald-400 transition-all duration-300" style="width: 50%"></div>
+                <div id="fallBar" class="bg-rose-400 transition-all duration-300" style="width: 50%"></div>
+              </div>
+            </div>
+
+            <div class="rounded-xl border border-slate-800/80 bg-[#070C18] p-3.5">
+              <div class="mb-2 flex justify-between text-xs font-semibold">
+                <span id="onlyUpsPctText" class="text-sky-300">Only Ups 0.0%</span>
+                <span id="streakBadge" class="font-mono text-[10px] text-amber-300">Flat</span>
+                <span id="onlyDownsPctText" class="text-purple-300">Only Downs 0.0%</span>
+              </div>
+              <div class="flex h-2.5 overflow-hidden rounded-full bg-slate-800">
+                <div id="onlyUpsBar" class="bg-sky-400 transition-all duration-300" style="width: 25%"></div>
+                <div class="flex-1"></div>
+                <div id="onlyDownsBar" class="bg-purple-400 transition-all duration-300" style="width: 25%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Live Last-Digits Tape -->
+          <div class="rounded-xl border border-slate-800/80 bg-[#070C18] px-3.5 py-2.5">
+            <div class="mb-2 flex items-center justify-between">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Live Last-Digits Tape (Newest → Oldest)</span>
+              <div class="flex items-center gap-3 text-[10px] text-slate-400">
+                <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-emerald-400"></span>Even</span>
+                <span class="flex items-center gap-1"><span class="h-2 w-2 rounded-full bg-rose-400"></span>Odd</span>
+              </div>
+            </div>
+            <div id="digitsTape" class="flex items-center gap-1.5 overflow-x-auto pb-1"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT 4 COLS: BOT CONTROL PANEL -->
+      <aside class="flex flex-col justify-between rounded-2xl border border-slate-800/90 bg-[#0B1120] p-5 shadow-xl xl:col-span-4">
+        <div>
+          <div class="mb-4 flex items-center justify-between border-b border-slate-800 pb-4">
+            <div>
+              <h2 class="text-sm font-bold text-white">Live Execution Bot</h2>
+              <p id="botSubStatus" class="text-[11px] text-slate-400">Configure parameters & arm bot</p>
+            </div>
+            <label class="flex cursor-pointer items-center gap-2">
+              <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Auto Trade</span>
+              <button id="toggleAutoTrade" type="button" class="relative inline-flex h-6 w-11 items-center rounded-full bg-sky-500 transition">
+                <span id="autoTradeKnob" class="inline-block h-4 w-4 translate-x-6 transform rounded-full bg-white transition"></span>
+              </button>
+            </label>
+          </div>
+
+          <div id="recoveryBanner" class="mb-4 flex items-center justify-between rounded-xl border border-sky-500/25 bg-sky-500/10 px-3.5 py-2 text-xs text-sky-300">
+            <span id="recoveryLabel" class="font-semibold">Baseline Mode Active</span>
+            <span id="recoveryDetail" class="font-mono font-bold">Pred: 4 • Stake: 1.00 USD</span>
+          </div>
+
+          <div class="space-y-3.5">
+            <!-- Search Number (Entry Point) -->
+            <div class="rounded-xl border border-slate-800 bg-[#070C18] p-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-slate-200">Search Number (Entry Point)</span>
+                <span class="font-mono text-[10px] text-slate-400">Triggers when last digit ==</span>
+              </div>
+              <div id="searchNumberGrid" class="mt-2 grid grid-cols-10 gap-1"></div>
+            </div>
+
+            <!-- Stake & Martingale -->
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="mb-1 block text-[11px] font-medium text-slate-400">Base Stake</label>
+                <input id="inputStake" type="number" step="0.1" min="0.35" value="1.0" class="w-full rounded-xl border border-slate-700/80 bg-[#070C18] px-3 py-2 font-mono text-xs font-bold text-white outline-none focus:border-sky-500" />
+              </div>
+              <div>
+                <label class="mb-1 block text-[11px] font-medium text-slate-400">Martingale Multiplier</label>
+                <input id="inputMartingale" type="number" step="0.1" min="1" value="2.1" class="w-full rounded-xl border border-slate-700/80 bg-[#070C18] px-3 py-2 font-mono text-xs font-bold text-amber-300 outline-none focus:border-amber-400" />
+              </div>
+            </div>
+
+            <!-- Predictions -->
+            <div class="grid grid-cols-2 gap-3">
+              <div id="predBeforeBox" class="rounded-xl border border-sky-500/45 bg-sky-500/5 p-2.5">
+                <label class="mb-1 block text-[11px] font-medium text-slate-300">Prediction Before Loss</label>
+                <input id="inputPredBefore" type="number" min="0" max="9" value="4" class="w-full bg-transparent font-mono text-sm font-bold text-sky-300 outline-none" />
+              </div>
+              <div id="predAfterBox" class="rounded-xl border border-slate-800 bg-[#070C18] p-2.5">
+                <label class="mb-1 block text-[11px] font-medium text-slate-300">Prediction After Loss</label>
+                <input id="inputPredAfter" type="number" min="0" max="9" value="2" class="w-full bg-transparent font-mono text-sm font-bold text-amber-300 outline-none" />
+              </div>
+            </div>
+
+            <!-- TP & SL -->
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="mb-1 block text-[11px] font-medium text-emerald-400">Take Profit</label>
+                <input id="inputTp" type="number" step="1" min="0" value="25" class="w-full rounded-xl border border-emerald-500/30 bg-[#070C18] px-3 py-2 font-mono text-xs font-bold text-emerald-300 outline-none" />
+              </div>
+              <div>
+                <label class="mb-1 block text-[11px] font-medium text-rose-400">Stop Loss</label>
+                <input id="inputSl" type="number" step="1" min="0" value="25" class="w-full rounded-xl border border-rose-500/30 bg-[#070C18] px-3 py-2 font-mono text-xs font-bold text-rose-300 outline-none" />
+              </div>
+            </div>
+
+            <!-- Max Runs Toggle -->
+            <div class="flex items-center justify-between rounded-xl border border-slate-800 bg-[#070C18] px-3 py-2.5">
+              <div>
+                <label id="maxRunsLabel" class="block text-[11px] font-medium text-slate-400">Number of Runs (Continuous ∞)</label>
+                <input id="inputMaxRuns" type="number" min="1" value="20" disabled class="mt-0.5 w-24 bg-transparent font-mono text-xs font-bold text-white outline-none disabled:text-slate-600" />
+              </div>
+              <button id="toggleMaxRuns" type="button" class="relative inline-flex h-6 w-11 items-center rounded-full bg-slate-700 transition">
+                <span id="maxRunsKnob" class="inline-block h-4 w-4 translate-x-1 transform rounded-full bg-white transition"></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bot Action Buttons -->
+        <div class="mt-5 space-y-2.5 border-t border-slate-800 pt-4">
+          <div id="guestTradeWarning" class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
+            Public analysis active. Log in with Deriv or connect an API Token to execute trades.
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <button id="btnStartStopBot" class="rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 py-3 text-xs font-bold text-white shadow-[0_0_20px_rgba(14,165,233,0.3)] transition hover:from-sky-400 hover:to-blue-500">
+              Start Bot
+            </button>
+            <button id="btnManualTrade" class="rounded-xl border border-amber-400/50 bg-amber-500/10 py-3 text-xs font-bold text-amber-300 transition hover:bg-amber-500/20">
+              Trade Once
+            </button>
+          </div>
+          <button id="btnResetSession" class="w-full rounded-xl border border-slate-700/80 bg-[#070C18] py-2 text-xs font-semibold text-slate-300 transition hover:text-white">
+            Reset Session
+          </button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- SESSION METRICS CARDS -->
+    <section class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div class="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-4">
+        <div class="text-xs text-slate-400">Total Profit / Loss</div>
+        <div id="metricPl" class="mt-2 font-mono text-xl font-bold text-emerald-400">+0.00 USD</div>
+      </div>
+      <div class="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-4">
+        <div class="text-xs text-slate-400">Runs Executed</div>
+        <div id="metricRuns" class="mt-2 font-mono text-xl font-bold text-white">0 / ∞</div>
+      </div>
+      <div class="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-4">
+        <div class="text-xs text-slate-400">Wins</div>
+        <div id="metricWins" class="mt-2 font-mono text-xl font-bold text-emerald-400">0</div>
+      </div>
+      <div class="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-4">
+        <div class="text-xs text-slate-400">Losses</div>
+        <div id="metricLosses" class="mt-2 font-mono text-xl font-bold text-rose-400">0</div>
+      </div>
+      <div class="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-4">
+        <div class="text-xs text-slate-400">Win Rate</div>
+        <div id="metricWinRate" class="mt-2 font-mono text-xl font-bold text-amber-300">0.0%</div>
+      </div>
+      <div class="rounded-2xl border border-slate-800/90 bg-[#0B1120] p-4">
+        <div class="text-xs text-slate-400">Current Stake</div>
+        <div id="metricStake" class="mt-2 font-mono text-xl font-bold text-sky-300">1.00 USD</div>
+      </div>
+    </section>
+
+    <!-- LIVE TRADE HISTORY TABLE -->
+    <section class="overflow-hidden rounded-2xl border border-slate-800/90 bg-[#0B1120] shadow-xl">
+      <div class="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
+        <div class="flex items-center gap-2">
+          <h2 class="text-sm font-bold text-white">Live Trade History</h2>
+          <span id="tradeCountBadge" class="rounded-full bg-slate-800 px-2 py-0.5 font-mono text-[11px] text-slate-300">0</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnExportCsv" class="rounded-lg border border-slate-700 bg-[#070C18] px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-sky-500/50">Export CSV</button>
+          <button id="btnClearTrades" class="rounded-lg border border-slate-700 bg-[#070C18] px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-rose-500/50">Clear</button>
+        </div>
+      </div>
+      <div class="max-h-[340px] overflow-x-auto overflow-y-auto">
+        <table class="w-full border-collapse text-left text-xs">
+          <thead class="sticky top-0 bg-[#070C18] text-[11px] uppercase tracking-wider text-slate-400">
+            <tr>
+              <th class="px-4 py-3">Time</th>
+              <th class="px-4 py-3">Symbol</th>
+              <th class="px-4 py-3">Contract Type</th>
+              <th class="px-4 py-3">Entry Digit / Pred</th>
+              <th class="px-4 py-3 text-right">Stake</th>
+              <th class="px-4 py-3 text-right">Payout</th>
+              <th class="px-4 py-3 text-right">Profit / Loss</th>
+              <th class="px-4 py-3 text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody id="tradeTableBody" class="divide-y divide-slate-800/70">
+            <tr><td colspan="8" class="py-10 text-center text-slate-500">No trades recorded yet.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- ACCOUNT SETTINGS / API TOKEN MODAL -->
+  <div id="settingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-lg rounded-2xl border border-slate-700/80 bg-[#0B1120] p-6 shadow-2xl">
+      <div class="mb-5 flex items-center justify-between border-b border-slate-800 pb-4">
+        <div>
+          <h2 class="text-base font-bold text-white">Account Settings & API Token Fallback</h2>
+          <p class="text-xs text-slate-400">Use OAuth 2.0 or connect directly via a Deriv Personal Access Token (PAT)</p>
+        </div>
+        <button id="btnCloseModal" class="rounded-lg px-2 py-1 text-slate-400 hover:bg-slate-800 hover:text-white">✕</button>
+      </div>
+
+      <div id="modalAuthBanner" class="mb-4 hidden rounded-xl border border-sky-500/30 bg-sky-500/10 p-3 text-xs text-sky-200"></div>
+
+      <form id="tokenForm" class="space-y-4">
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-slate-300">Deriv API Token / PAT (Trade Scope)</label>
+          <input id="modalTokenInput" type="password" placeholder="Paste your Deriv API token" required class="w-full rounded-lg border border-slate-700 bg-[#050811] px-3.5 py-2.5 font-mono text-xs text-white outline-none focus:border-sky-500" />
+        </div>
+        <div>
+          <label class="mb-1.5 block text-xs font-medium text-slate-300">Deriv App ID</label>
+          <input id="modalAppIdInput" type="text" value="1089" class="w-full rounded-lg border border-slate-700 bg-[#050811] px-3.5 py-2 font-mono text-xs text-white outline-none focus:border-sky-500" />
+        </div>
+        <div id="modalErrorBox" class="hidden rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-xs text-rose-300"></div>
+        <div class="flex items-center justify-between pt-2">
+          <a id="modalAffiliateLink" href="https://t.deriv.link?t=R432ZBVFGHXB" target="_blank" rel="noopener noreferrer" class="text-xs font-medium text-amber-400 hover:underline">Need a Deriv account? Create one ↗</a>
+          <div class="flex gap-2">
+            <button type="button" id="btnCancelModal" class="rounded-lg border border-slate-700 px-4 py-2 text-xs text-slate-300 hover:bg-slate-800">Cancel</button>
+            <button type="submit" class="rounded-lg bg-gradient-to-r from-amber-500 to-amber-600 px-4 py-2 text-xs font-semibold text-slate-950 hover:from-amber-400">Connect Token</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex w-80 flex-col gap-2.5 sm:w-96"></div>
+
+  <script>
+    /*************************************************************************
+     * PLATFORM CONFIGURATION (AFFILIATE LINK PRE-CONFIGURED)
+     *************************************************************************/
+    const CONFIG = {
+      OAUTH_CLIENT_ID: 'YOUR_OAUTH_CLIENT_ID', // Register at developers.deriv.com for OAuth
+      DERIV_APP_ID: '1089',
+      REDIRECT_URI: window.location.origin === 'null' ? 'http://localhost/' : window.location.origin + window.location.pathname,
+      AFFILIATE_SIGNUP_URL: 'https://t.deriv.link?t=R432ZBVFGHXB',
+      OAUTH_AUTH_URL: 'https://auth.deriv.com/oauth2/auth',
+      OAUTH_TOKEN_URL: 'https://auth.deriv.com/oauth2/token',
+      REST_BASE_URL: 'https://api.derivws.com',
+      WS_PUBLIC_URL: 'wss://api.derivws.com/trading/v1/options/ws/public',
+      WS_LEGACY_URL: 'wss://ws.derivws.com/websockets/v3',
+      DEFAULT_SYMBOL: '1HZ100V',
+    };
+
+    const MARKET_GROUPS = {
+      volatility_1s: 'Volatility Indices (1s)',
+      volatility: 'Volatility Indices',
+      jump: 'Jump Indices',
+      step: 'Step Indices',
+      crash_boom: 'Crash & Boom Indices',
+      range_bear_bull: 'Range Break & Bear/Bull',
+      other: 'Forex, Crypto & Commodities',
+    };
+
+    const CATEGORIES = {
+      digits: 'Digits',
+      up_down: 'Up / Down',
+      high_low: 'Highs / Lows',
+      in_out: 'In / Out',
+      others: 'Others',
+    };
+
+    const CONTRACT_CATALOG = [
+      { type: 'DIGITMATCH', label: 'Matches', cat: 'digits', pred: true },
+      { type: 'DIGITDIFF', label: 'Differs', cat: 'digits', pred: true },
+      { type: 'DIGITEVEN', label: 'Even', cat: 'digits' },
+      { type: 'DIGITODD', label: 'Odd', cat: 'digits' },
+      { type: 'DIGITOVER', label: 'Over', cat: 'digits', pred: true },
+      { type: 'DIGITUNDER', label: 'Under', cat: 'digits', pred: true },
+      { type: 'CALL', label: 'Rise', cat: 'up_down' },
+      { type: 'PUT', label: 'Fall', cat: 'up_down' },
+      { type: 'RUNHIGH', label: 'Only Ups', cat: 'up_down' },
+      { type: 'RUNLOW', label: 'Only Downs', cat: 'up_down' },
+      { type: 'HIGHER', label: 'Higher', cat: 'high_low', barrier: true },
+      { type: 'LOWER', label: 'Lower', cat: 'high_low', barrier: true },
+      { type: 'ONETOUCH', label: 'Touch', cat: 'high_low', barrier: true },
+      { type: 'NOTOUCH', label: 'No Touch', cat: 'high_low', barrier: true },
+      { type: 'EXPIRYRANGE', label: 'Ends Between', cat: 'in_out', twoBarriers: true },
+      { type: 'EXPIRYMISS', label: 'Ends Outside', cat: 'in_out', twoBarriers: true },
+      { type: 'RANGE', label: 'Stays Between', cat: 'in_out', twoBarriers: true },
+      { type: 'UPORDOWN', label: 'Goes Outside', cat: 'in_out', twoBarriers: true },
+      { type: 'RESETCALL', label: 'Reset Call', cat: 'others' },
+      { type: 'RESETPUT', label: 'Reset Put', cat: 'others' },
+      { type: 'TICKHIGH', label: 'High Ticks', cat: 'others', selectedTick: true },
+      { type: 'TICKLOW', label: 'Low Ticks', cat: 'others', selectedTick: true },
+      { type: 'ASIANU', label: 'Asians Up', cat: 'others' },
+      { type: 'ASIAND', label: 'Asians Down', cat: 'others' },
+      { type: 'MULTUP', label: 'Multiplier Up', cat: 'others', mult: true },
+      { type: 'MULTDOWN', label: 'Multiplier Down', cat: 'others', mult: true },
+      { type: 'ACCU', label: 'Accumulator', cat: 'others', accu: true },
+    ];
+
+    const state = {
+      ws: null,
+      isLegacy: false,
+      reqId: 1,
+      pending: new Map(),
+      pingTimer: null,
+      lastPingAt: 0,
+      reconnectAttempts: 0,
+      manualClose: false,
+
+      connectionMode: 'public',
+      authSession: null,
+
+      symbols: [],
+      selectedSymbol: CONFIG.DEFAULT_SYMBOL,
+      pipSize: 2,
+      availableContracts: [],
+      contractConfig: {
+        cat: 'digits',
+        type: 'DIGITOVER',
+        duration: 1,
+        unit: 't',
+        barrier: '+0.1',
+        barrier2: '-0.1',
+        multiplier: 10,
+        growthRate: 0.01,
+        selectedTick: 1,
+      },
+
+      chartMode: 'area',
+      candleTf: 60,
+      chartVisible: true,
+      chartHeightPreset: 'standard',
+      ticks: [],
+      candles: [],
+      sampleSize: 100,
+
+      isBotRunning: false,
+      tradeInFlight: false,
+      botConfig: {
+        autoTrade: true,
+        searchNumber: 5,
+        stake: 1.0,
+        predBefore: 4,
+        predAfter: 2,
+        martingale: 2.1,
+        tp: 25,
+        sl: 25,
+        maxRuns: 20,
+        enableMaxRuns: false,
+      },
+      metrics: {
+        totalPl: 0,
+        runs: 0,
+        wins: 0,
+        losses: 0,
+        currentStake: 1.0,
+        isRecovery: false,
+      },
+      trades: [],
+    };
+
+    let chart = null;
+    let activeSeries = null;
+    let spotLine = null;
+    let barrierLine = null;
+
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    function normalizePip(v) {
+      if (v === undefined || v === null) return 2;
+      if (Number.isInteger(v) && v >= 0 && v <= 10) return v;
+      if (v > 0 && v < 1) return Math.max(0, Math.round(-Math.log10(v)));
+      return 2;
+    }
+
+    function lastDigitOf(quote, pip) {
+      const str = Number(quote).toFixed(pip);
+      const d = Number(str.charAt(str.length - 1));
+      return Number.isNaN(d) ? 0 : d;
+    }
+
+    function classifyGroup(sym, name, sub) {
+      const S = sym.toUpperCase(), N = name.toUpperCase(), SUB = sub.toLowerCase();
+      if (S.startsWith('1HZ') || N.includes('(1S)')) return 'volatility_1s';
+      if (S.startsWith('R_') || N.includes('VOLATILITY')) return 'volatility';
+      if (S.startsWith('JD') || N.includes('JUMP')) return 'jump';
+      if (S.startsWith('STP') || N.includes('STEP')) return 'step';
+      if (S.startsWith('BOOM') || S.startsWith('CRASH') || N.includes('BOOM') || N.includes('CRASH')) return 'crash_boom';
+      if (S.startsWith('RDBULL') || S.startsWith('RDBEAR') || S.startsWith('WLDRNG') || SUB.includes('range') || N.includes('BULL') || N.includes('BEAR')) return 'range_bear_bull';
+      return 'other';
+    }
+
+    function toast(title, desc = '', severity = 'info') {
+      const colors = {
+        info: 'border-sky-500/40 text-sky-200',
+        success: 'border-emerald-500/40 text-emerald-200',
+        warning: 'border-amber-500/40 text-amber-200',
+        error: 'border-rose-500/40 text-rose-200',
+      };
+      const el = document.createElement('div');
+      el.className = `rounded-xl border bg-[#0B1120]/95 p-3.5 shadow-2xl backdrop-blur-md ${colors[severity]}`;
+      el.innerHTML = `<div class="flex items-start justify-between gap-2"><div><div class="text-xs font-bold text-white">${esc(title)}</div>${desc ? `<div class="mt-0.5 text-[11px] text-slate-300">${esc(desc)}</div>` : ''}</div><button class="text-xs text-slate-400 hover:text-white">✕</button></div>`;
+      el.querySelector('button').onclick = () => el.remove();
+      $('toastContainer').prepend(el);
+      setTimeout(() => el.remove(), 5200);
+    }
+
+    function getUserKey() {
+      return state.authSession?.activeAccountId || 'guest';
+    }
+
+    function saveWorkspace() {
+      try {
+        localStorage.setItem(`apex_nexus_ws_${getUserKey()}`, JSON.stringify({
+          botConfig: state.botConfig,
+          metrics: state.metrics,
+          trades: state.trades.slice(0, 200),
+        }));
+      } catch {}
+    }
+
+    function loadWorkspace() {
+      try {
+        const raw = localStorage.getItem(`apex_nexus_ws_${getUserKey()}`);
+        if (raw) {
+          const d = JSON.parse(raw);
+          Object.assign(state.botConfig, d.botConfig || {});
+          Object.assign(state.metrics, d.metrics || {});
+          state.trades = Array.isArray(d.trades) ? d.trades : [];
+          syncBotInputsToUI();
+          renderMetricsAndTrades();
+          return;
+        }
+      } catch {}
+      state.metrics = { totalPl: 0, runs: 0, wins: 0, losses: 0, currentStake: state.botConfig.stake, isRecovery: false };
+      state.trades = [];
+      syncBotInputsToUI();
+      renderMetricsAndTrades();
+    }
+
+    function setConnUI(status, latency) {
+      const dot = $('connDot');
+      dot.className = 'h-2 w-2 rounded-full ' + (status === 'connected' ? 'bg-emerald-400' : status === 'disconnected' ? 'bg-rose-500' : 'bg-amber-400 animate-pulse');
+      $('connStatusText').textContent = status[0].toUpperCase() + status.slice(1);
+      const badge = $('connModeBadge');
+      badge.textContent = state.connectionMode === 'public' ? 'Public Feed' : `${state.connectionMode} WS`;
+      badge.className = 'rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase ' + (
+        state.connectionMode === 'real' ? 'border-amber-400/40 bg-amber-500/10 text-amber-300' :
+        state.connectionMode === 'demo' ? 'border-sky-400/40 bg-sky-500/10 text-sky-300' :
+        'border-slate-700 bg-slate-800/70 text-slate-300'
+      );
+      if (latency !== undefined) {
+        $('latencyBadge').textContent = `${latency}ms`;
+        $('latencyBadge').classList.remove('hidden');
+      }
+    }
+
+    function wsSend(payload, timeout = 15000) {
+      return new Promise((resolve, reject) => {
+        if (!state.ws || state.ws.readyState !== WebSocket.OPEN) {
+          return reject(new Error('WebSocket is not connected.'));
+        }
+        const id = state.reqId++;
+        const timer = setTimeout(() => {
+          state.pending.delete(id);
+          reject(new Error('Request timed out.'));
+        }, timeout);
+        state.pending.set(id, { resolve, reject, timer });
+        state.ws.send(JSON.stringify({ ...payload, req_id: id }));
+      });
+    }
+
+    function connectWs(url, isLegacy = false) {
+      state.manualClose = false;
+      state.isLegacy = isLegacy;
+      if (state.ws) {
+        state.ws.onclose = null;
+        state.ws.close();
+      }
+      setConnUI('connecting');
+      return new Promise((resolve, reject) => {
+        const ws = new WebSocket(url);
+        state.ws = ws;
+        let settled = false;
+
+        ws.onopen = () => {
+          state.reconnectAttempts = 0;
+          setConnUI('connected');
+          clearInterval(state.pingTimer);
+          state.pingTimer = setInterval(() => {
+            if (ws.readyState === WebSocket.OPEN) {
+              state.lastPingAt = Date.now();
+              wsSend({ ping: 1 }).catch(() => {});
+            }
+          }, 20000);
+          if (!settled) { settled = true; resolve(); }
+        };
+
+        ws.onmessage = (ev) => {
+          const data = JSON.parse(ev.data);
+          if (data.msg_type === 'ping' && state.lastPingAt) {
+            setConnUI('connected', Date.now() - state.lastPingAt);
+          }
+          if (data.req_id && state.pending.has(data.req_id)) {
+            const p = state.pending.get(data.req_id);
+            clearTimeout(p.timer);
+            state.pending.delete(data.req_id);
+            if (data.error) p.reject(new Error(data.error.message || 'Deriv API Error'));
+            else p.resolve(data);
+          }
+          handleStreamMessage(data);
+        };
+
+        ws.onerror = () => {
+          if (!settled) { settled = true; reject(new Error('WebSocket error')); }
+        };
+
+        ws.onclose = () => {
+          clearInterval(state.pingTimer);
+          state.pending.forEach((p) => { clearTimeout(p.timer); p.reject(new Error('Connection closed')); });
+          state.pending.clear();
+          if (!state.manualClose) {
+            setConnUI('reconnecting');
+            const wait = Math.min(20000, 1000 * Math.pow(2, state.reconnectAttempts++));
+            setTimeout(() => connectWs(url, isLegacy).then(subscribeMarketData).catch(() => {}), wait);
+          } else {
+            setConnUI('disconnected');
+          }
+        };
+      });
+    }
+
+    function handleStreamMessage(data) {
+      if (data.msg_type === 'tick' && data.tick) {
+        const t = data.tick;
+        const sym = t.underlying_symbol || t.symbol;
+        if (sym && sym !== state.selectedSymbol) return;
+        const pip = normalizePip(t.pip_size ?? state.pipSize);
+        state.pipSize = pip;
+        const quote = Number(t.quote);
+        const digit = lastDigitOf(quote, pip);
+        const pt = { epoch: Number(t.epoch), quote, digit };
+        state.ticks.push(pt);
+        if (state.ticks.length > 1200) state.ticks.shift();
+
+        updateSpotHeader(pt);
+        if (state.chartMode === 'area' && activeSeries) {
+          activeSeries.update({ time: pt.epoch, value: pt.quote });
+          updateSpotPriceLine(pt.quote);
+        }
+        renderDCirclesAndMeters();
+
+        if (state.isBotRunning && state.botConfig.autoTrade && !state.tradeInFlight && digit === state.botConfig.searchNumber) {
+          executeTrade('auto');
+        }
+      }
+
+      if (data.msg_type === 'ohlc' && data.ohlc && state.chartMode === 'candles' && activeSeries) {
+        const o = data.ohlc;
+        const c = { time: Number(o.open_time), open: Number(o.open), high: Number(o.high), low: Number(o.low), close: Number(o.close) };
+        activeSeries.update(c);
+        updateSpotPriceLine(c.close);
+      }
+
+      if (data.msg_type === 'balance' && data.balance && state.authSession) {
+        const b = data.balance;
+        const id = b.loginid || state.authSession.activeAccountId;
+        state.authSession.accounts = state.authSession.accounts.map((a) => a.accountId === id ? { ...a, balance: Number(b.balance), currency: b.currency || a.currency } : a);
+        renderHeaderAuth();
+      }
+
+      if (data.msg_type === 'proposal_open_contract' && data.proposal_open_contract) {
+        const poc = data.proposal_open_contract;
+        if (poc.entry_tick) updateBarrierLine(Number(poc.barrier || poc.entry_tick));
+
+        if (poc.is_sold === 1 || poc.status === 'won' || poc.status === 'lost') {
+          updateBarrierLine(null);
+          const profit = Number(poc.profit || 0);
+          const isWin = profit >= 0 || poc.status === 'won';
+
+          state.trades = state.trades.map((tr) => tr.contractId === poc.contract_id ? {
+            ...tr, payout: Number(poc.payout || tr.payout), profitLoss: profit, status: isWin ? 'Won' : 'Lost'
+          } : tr);
+
+          const m = state.metrics;
+          const cfg = state.botConfig;
+          m.totalPl = Number((m.totalPl + profit).toFixed(2));
+          m.runs += 1;
+          if (isWin) {
+            m.wins += 1;
+            if (m.isRecovery) toast('Win — Recovery Complete', `Reverted to Base Stake ($${cfg.stake.toFixed(2)}) & Prediction (${cfg.predBefore}).`, 'success');
+            m.currentStake = cfg.stake;
+            m.isRecovery = false;
+          } else {
+            m.losses += 1;
+            m.isRecovery = true;
+            const mult = cfg.martingale > 1 ? cfg.martingale : 1;
+            m.currentStake = Number((m.currentStake * mult).toFixed(2));
+            toast('Martingale & Recovery Active', `Next Stake: $${m.currentStake.toFixed(2)} • Prediction → ${cfg.predAfter}`, 'warning');
+          }
+
+          if (state.isBotRunning) {
+            if (cfg.tp > 0 && m.totalPl >= cfg.tp) {
+              state.isBotRunning = false;
+              toast('Take Profit Hit!', `Closed at +$${m.totalPl.toFixed(2)}`, 'success');
+            } else if (cfg.sl > 0 && m.totalPl <= -cfg.sl) {
+              state.isBotRunning = false;
+              toast('Stop Loss Hit!', `Halted at $${m.totalPl.toFixed(2)}`, 'error');
+            } else if (cfg.enableMaxRuns && m.runs >= cfg.maxRuns) {
+              state.isBotRunning = false;
+              toast('Max Runs Completed', `Executed ${m.runs}/${cfg.maxRuns} runs.`, 'info');
+            }
+          }
+
+          if (poc.subscription?.id) wsSend({ forget: poc.subscription.id }).catch(() => {});
+          state.tradeInFlight = false;
+          saveWorkspace();
+          syncBotInputsToUI();
+          renderMetricsAndTrades();
+        }
+      }
+    }
+
+    const CHART_HEIGHTS = { compact: 260, standard: 370, expanded: 500 };
+
+    function initChart() {
+      const container = $('chartContainer');
+      const h = CHART_HEIGHTS[state.chartHeightPreset];
+      container.style.height = `${h}px`;
+      if (chart) { chart.remove(); chart = null; }
+      spotLine = null; barrierLine = null;
+
+      chart = LightweightCharts.createChart(container, {
+        width: container.clientWidth,
+        height: h,
+        layout: { background: { color: '#070C18' }, textColor: '#94A3B8', fontFamily: 'JetBrains Mono, monospace', fontSize: 11 },
+        grid: { vertLines: { color: 'rgba(30,41,59,0.45)' }, horzLines: { color: 'rgba(30,41,59,0.45)' } },
+        crosshair: { vertLine: { color: 'rgba(56,189,248,0.45)' }, horzLine: { color: 'rgba(56,189,248,0.45)' } },
+        rightPriceScale: { borderColor: 'rgba(30,41,59,0.8)', autoScale: true },
+        timeScale: { borderColor: 'rgba(30,41,59,0.8)', timeVisible: true, secondsVisible: true, rightOffset: 6 },
+      });
+
+      const minMove = Number((1 / Math.pow(10, state.pipSize)).toFixed(state.pipSize));
+      if (state.chartMode === 'area') {
+        activeSeries = chart.addAreaSeries({
+          lineColor: '#38BDF8',
+          topColor: 'rgba(56, 189, 248, 0.35)',
+          bottomColor: 'rgba(56, 189, 248, 0.01)',
+          lineWidth: 2,
+          priceFormat: { type: 'price', precision: state.pipSize, minMove },
+        });
+        const dedup = [];
+        for (const t of state.ticks) {
+          const last = dedup[dedup.length - 1];
+          if (last && last.time === t.epoch) last.value = t.quote;
+          else if (!last || t.epoch > last.time) dedup.push({ time: t.epoch, value: t.quote });
+        }
+        if (dedup.length) {
+          activeSeries.setData(dedup);
+          updateSpotPriceLine(dedup[dedup.length - 1].value);
+        }
+      } else {
+        activeSeries = chart.addCandlestickSeries({
+          upColor: '#10B981', downColor: '#EF4444',
+          borderUpColor: '#10B981', borderDownColor: '#EF4444',
+          wickUpColor: '#34D399', wickDownColor: '#F87171',
+          priceFormat: { type: 'price', precision: state.pipSize, minMove },
+        });
+        if (state.candles.length) {
+          activeSeries.setData(state.candles);
+          updateSpotPriceLine(state.candles[state.candles.length - 1].close);
+        }
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (chart && $('chartContainer')) chart.applyOptions({ width: $('chartContainer').clientWidth });
+    });
+
+    function updateSpotPriceLine(price) {
+      if (!activeSeries) return;
+      if (spotLine) activeSeries.removePriceLine(spotLine);
+      spotLine = activeSeries.createPriceLine({
+        price, color: '#38BDF8', lineWidth: 1, lineStyle: LightweightCharts.LineStyle.Dotted, axisLabelVisible: true, title: 'SPOT',
+      });
+    }
+
+    function updateBarrierLine(price) {
+      if (!activeSeries) return;
+      if (barrierLine) { activeSeries.removePriceLine(barrierLine); barrierLine = null; }
+      if (price !== null && !Number.isNaN(price)) {
+        barrierLine = activeSeries.createPriceLine({
+          price, color: '#F59E0B', lineWidth: 2, lineStyle: LightweightCharts.LineStyle.Dashed, axisLabelVisible: true, title: 'ENTRY',
+        });
+      }
+    }
+
+    function updateSpotHeader(pt) {
+      $('liveSpotPrice').textContent = pt.quote.toFixed(state.pipSize);
+      const prev = state.ticks[state.ticks.length - 2];
+      const delta = prev ? pt.quote - prev.quote : 0;
+      const el = $('liveSpotDelta');
+      el.textContent = `${delta >= 0 ? '+' : ''}${delta.toFixed(state.pipSize)}`;
+      el.className = `rounded px-1.5 py-0.5 font-mono text-[11px] font-semibold ${delta >= 0 ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}`;
+      $('chartLoadingOverlay').classList.add('hidden');
+    }
+
+    async function loadSymbolsAndSubscribe() {
+      const req = state.isLegacy ? { active_symbols: 'brief', product_type: 'basic' } : { active_symbols: 'brief' };
+      const res = await wsSend(req);
+      state.symbols = (res.active_symbols || []).map((r) => {
+        const sym = String(r.underlying_symbol || r.symbol || '');
+        const name = String(r.underlying_symbol_name || r.display_name || sym);
+        return {
+          symbol: sym,
+          name,
+          group: classifyGroup(sym, name, String(r.submarket || '')),
+          pip: normalizePip(Number(r.pip_size ?? r.pip ?? 2)),
+        };
+      });
+
+      if (!state.symbols.some((s) => s.symbol === state.selectedSymbol)) {
+        state.selectedSymbol = state.symbols.find((s) => s.symbol === '1HZ100V')?.symbol || state.symbols[0]?.symbol || 'R_100';
+      }
+
+      const sel = $('marketSelect');
+      sel.innerHTML = '';
+      Object.entries(MARKET_GROUPS).forEach(([key, label]) => {
+        const items = state.symbols.filter((s) => s.group === key);
+        if (!items.length) return;
+        const grp = document.createElement('optgroup');
+        grp.label = label;
+        grp.className = 'bg-[#0B1120] text-sky-300';
+        items.forEach((s) => {
+          const opt = document.createElement('option');
+          opt.value = s.symbol;
+          opt.textContent = `${s.name} (${s.symbol})`;
+          opt.className = 'bg-[#0B1120] text-white';
+          grp.appendChild(opt);
+        });
+        sel.appendChild(grp);
+      });
+      sel.value = state.selectedSymbol;
+      await subscribeMarketData();
+    }
+
+    async function subscribeMarketData() {
+      const symMeta = state.symbols.find((s) => s.symbol === state.selectedSymbol);
+      state.pipSize = symMeta?.pip ?? 2;
+      $('chartSymbolTitle').textContent = symMeta?.name || state.selectedSymbol;
+      $('chartSymbolCode').textContent = state.selectedSymbol;
+      $('chartLoadingOverlay').classList.remove('hidden');
+
+      await wsSend({ forget_all: ['ticks', 'candles'] }).catch(() => {});
+      state.ticks = [];
+      state.candles = [];
+
+      const currency = getActiveAccount()?.currency || 'USD';
+      wsSend({ contracts_for: state.selectedSymbol, currency }).then((res) => {
+        state.availableContracts = (res.contracts_for?.available || []).map((c) => {
+          let t = c.contract_type;
+          if (c.contract_category === 'highlow') {
+            if (t === 'CALL') t = 'HIGHER';
+            if (t === 'PUT') t = 'LOWER';
+          }
+          return {
+            type: t,
+            minDur: c.min_contract_duration || '1t',
+            maxDur: c.max_contract_duration || '10t',
+            barrier: c.barrier,
+            barrier2: c.barrier2,
+            multRange: c.multiplier_range,
+            growthRange: c.growth_rate_range,
+          };
+        });
+        renderContractSelectors();
+      }).catch(() => renderContractSelectors());
+
+      const tickRes = await wsSend({
+        ticks_history: state.selectedSymbol, adjust_start_time: 1, count: 1000, end: 'latest', style: 'ticks', subscribe: 1,
+      });
+      state.pipSize = normalizePip(tickRes.pip_size ?? state.pipSize);
+      const prices = tickRes.history?.prices || [];
+      const times = tickRes.history?.times || [];
+      state.ticks = prices.map((q, i) => ({ epoch: Number(times[i]), quote: Number(q), digit: lastDigitOf(q, state.pipSize) }));
+      if (state.ticks.length) updateSpotHeader(state.ticks[state.ticks.length - 1]);
+
+      if (state.chartMode === 'candles') {
+        const cRes = await wsSend({
+          ticks_history: state.selectedSymbol, adjust_start_time: 1, count: 300, end: 'latest', style: 'candles', granularity: state.candleTf, subscribe: 1,
+        });
+        state.candles = (cRes.candles || []).map((c) => ({
+          time: Number(c.epoch), open: Number(c.open), high: Number(c.high), low: Number(c.low), close: Number(c.close),
+        }));
+      }
+
+      initChart();
+      renderDCirclesAndMeters();
+    }
+
+    function renderContractSelectors() {
+      const supported = new Set(state.availableContracts.map((c) => c.type));
+      const tabsEl = $('categoryTabs');
+      tabsEl.innerHTML = '';
+      Object.entries(CATEGORIES).forEach(([catId, label]) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.textContent = label;
+        btn.className = `rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+          state.contractConfig.cat === catId ? 'bg-sky-500/20 text-sky-300' : 'text-slate-400 hover:text-white'
+        }`;
+        btn.onclick = () => {
+          state.contractConfig.cat = catId;
+          const list = CONTRACT_CATALOG.filter((c) => c.cat === catId);
+          const pick = list.find((c) => supported.has(c.type)) || list[0];
+          state.contractConfig.type = pick.type;
+          renderContractSelectors();
+        };
+        tabsEl.appendChild(btn);
+      });
+
+      const list = CONTRACT_CATALOG.filter((c) => c.cat === state.contractConfig.cat);
+      if (!list.some((c) => c.type === state.contractConfig.type)) {
+        state.contractConfig.type = (list.find((c) => supported.has(c.type)) || list[0]).type;
+      }
+
+      const sel = $('contractTypeSelect');
+      sel.innerHTML = '';
+      list.forEach((c) => {
+        const opt = document.createElement('option');
+        opt.value = c.type;
+        const ok = supported.size === 0 || supported.has(c.type);
+        opt.disabled = !ok;
+        opt.textContent = ok ? c.label : `${c.label} (Unavailable)`;
+        opt.className = 'bg-[#0B1120] text-white';
+        sel.appendChild(opt);
+      });
+      sel.value = state.contractConfig.type;
+
+      const meta = state.availableContracts.find((c) => c.type === state.contractConfig.type);
+      const unitSel = $('durationUnitSelect');
+      unitSel.innerHTML = '';
+      const units = meta?.minDur.endsWith('t') && meta?.maxDur.endsWith('t')
+        ? [['t', 'Ticks']]
+        : [['t', 'Ticks'], ['s', 'Seconds'], ['m', 'Minutes'], ['h', 'Hours'], ['d', 'Days']];
+      units.forEach(([u, name]) => {
+        const o = document.createElement('option');
+        o.value = u; o.textContent = name;
+        unitSel.appendChild(o);
+      });
+      if (!units.some(([u]) => u === state.contractConfig.unit)) state.contractConfig.unit = units[0][0];
+      unitSel.value = state.contractConfig.unit;
+
+      const catItem = CONTRACT_CATALOG.find((c) => c.type === state.contractConfig.type);
+      const extra = $('extraContractParams');
+      extra.innerHTML = '';
+      if (catItem?.barrier || catItem?.twoBarriers) {
+        extra.classList.remove('hidden');
+        extra.innerHTML = `<div><label class="block text-[10px] uppercase text-slate-400">Barrier</label><input id="inpB1" value="${esc(state.contractConfig.barrier)}" class="w-20 bg-transparent font-mono text-xs font-bold text-amber-300 outline-none"/></div>`;
+        if (catItem.twoBarriers) {
+          extra.innerHTML += `<div class="border-l border-slate-700 pl-2"><label class="block text-[10px] uppercase text-slate-400">Low Barrier</label><input id="inpB2" value="${esc(state.contractConfig.barrier2)}" class="w-20 bg-transparent font-mono text-xs font-bold text-amber-300 outline-none"/></div>`;
+          extra.querySelector('#inpB2').oninput = (e) => { state.contractConfig.barrier2 = e.target.value; };
+        }
+        extra.querySelector('#inpB1').oninput = (e) => { state.contractConfig.barrier = e.target.value; };
+      } else if (catItem?.mult) {
+        extra.classList.remove('hidden');
+        const opts = (meta?.multRange || [10, 20, 40, 100, 200]).map((m) => `<option value="${m}">x${m}</option>`).join('');
+        extra.innerHTML = `<div><label class="block text-[10px] uppercase text-slate-400">Multiplier</label><select id="inpMult" class="bg-[#0B1120] font-mono text-xs font-bold text-amber-300 outline-none">${opts}</select></div>`;
+        extra.querySelector('#inpMult').onchange = (e) => { state.contractConfig.multiplier = Number(e.target.value); };
+      } else if (catItem?.accu) {
+        extra.classList.remove('hidden');
+        const opts = (meta?.growthRange || [0.01, 0.02, 0.03, 0.04, 0.05]).map((g) => `<option value="${g}">${(g * 100).toFixed(0)}%</option>`).join('');
+        extra.innerHTML = `<div><label class="block text-[10px] uppercase text-slate-400">Growth</label><select id="inpGrowth" class="bg-[#0B1120] font-mono text-xs font-bold text-amber-300 outline-none">${opts}</select></div>`;
+        extra.querySelector('#inpGrowth').onchange = (e) => { state.contractConfig.growthRate = Number(e.target.value); };
+      } else {
+        extra.classList.add('hidden');
+      }
+      $('durationBox').classList.toggle('hidden', Boolean(catItem?.mult || catItem?.accu));
+    }
+
+    function renderDCirclesAndMeters() {
+      const win = state.ticks.slice(-state.sampleSize);
+      const total = win.length;
+      $('sampleCountLabel').textContent = total;
+      const activePred = state.metrics.isRecovery ? state.botConfig.predAfter : state.botConfig.predBefore;
+
+      const counts = new Array(10).fill(0);
+      let even = 0, odd = 0, over = 0, under = 0, eq = 0, rise = 0, fall = 0, onlyUp = 0, onlyDn = 0;
+
+      for (let i = 0; i < total; i++) {
+        const d = win[i].digit;
+        counts[d]++;
+        if (d % 2 === 0) even++; else odd++;
+        if (d > activePred) over++; else if (d < activePred) under++; else eq++;
+        if (i > 0) {
+          if (win[i].quote > win[i - 1].quote) rise++;
+          else if (win[i].quote < win[i - 1].quote) fall++;
+        }
+        if (i > 1) {
+          if (win[i].quote > win[i - 1].quote && win[i - 1].quote > win[i - 2].quote) onlyUp++;
+          if (win[i].quote < win[i - 1].quote && win[i - 1].quote < win[i - 2].quote) onlyDn++;
+        }
+      }
+
+      let upStreak = 0, dnStreak = 0;
+      for (let i = total - 1; i > 0; i--) {
+        if (win[i].quote > win[i - 1].quote) { if (dnStreak) break; upStreak++; }
+        else if (win[i].quote < win[i - 1].quote) { if (upStreak) break; dnStreak++; }
+        else break;
+      }
+
+      const maxC = total ? Math.max(...counts) : 0;
+      const minC = total ? Math.min(...counts) : 0;
+      const currDigit = total ? win[total - 1].digit : null;
+
+      const grid = $('dCirclesGrid');
+      grid.innerHTML = '';
+      counts.forEach((c, d) => {
+        const pct = total ? (c / total) * 100 : 0;
+        const isMax = total > 0 && c === maxC && maxC !== minC;
+        const isMin = total > 0 && c === minC && maxC !== minC;
+        const isCurr = currDigit === d;
+
+        let ring = 'border-slate-700/80 bg-[#070C18] text-slate-200';
+        if (isMax) ring = 'border-emerald-400 bg-emerald-500/10 text-emerald-300 shadow-[0_0_16px_rgba(16,185,129,0.28)]';
+        else if (isMin) ring = 'border-rose-500/90 bg-rose-500/10 text-rose-300 shadow-[0_0_14px_rgba(244,63,94,0.22)]';
+
+        const cell = document.createElement('div');
+        cell.className = 'flex flex-col items-center';
+        cell.innerHTML = `
+          <div class="mb-1.5 h-4">${isMax ? '<span class="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold text-amber-300">MAX</span>' : isMin ? '<span class="rounded bg-rose-500/20 px-1.5 py-0.5 text-[9px] font-bold text-rose-300">MIN</span>' : ''}</div>
+          <div class="flex h-16 w-16 flex-col items-center justify-center rounded-full border-2 ${ring} ${isCurr ? 'pulse-ring ring-2 ring-sky-400 ring-offset-2 ring-offset-[#0B1120]' : ''}">
+            <span class="font-mono text-lg font-extrabold leading-none text-white">${d}</span>
+            <span class="mt-1 font-mono text-[11px] font-semibold">${pct.toFixed(1)}%</span>
+          </div>
+          <span class="mt-1.5 font-mono text-[10px] text-slate-400">${c} hits</span>
+          ${isCurr ? '<div class="mt-0.5 h-1.5 w-1.5 rounded-full bg-sky-400"></div>' : ''}
+        `;
+        grid.appendChild(cell);
+      });
+
+      const evenPct = total ? (even / total) * 100 : 0;
+      const oddPct = total ? (odd / total) * 100 : 0;
+      $('evenPctText').textContent = `Even ${evenPct.toFixed(1)}%`;
+      $('oddPctText').textContent = `Odd ${oddPct.toFixed(1)}%`;
+      $('evenBar').style.width = `${evenPct}%`;
+      $('oddBar').style.width = `${oddPct}%`;
+
+      const overPct = total ? (over / total) * 100 : 0;
+      const eqPct = total ? (eq / total) * 100 : 0;
+      const underPct = total ? (under / total) * 100 : 0;
+      $('overPctText').textContent = `Over ${activePred}: ${overPct.toFixed(1)}%`;
+      $('equalPctText').textContent = `=${activePred}: ${eqPct.toFixed(1)}%`;
+      $('underPctText').textContent = `Under ${activePred}: ${underPct.toFixed(1)}%`;
+      $('overBar').style.width = `${overPct}%`;
+      $('equalBar').style.width = `${eqPct}%`;
+      $('underBar').style.width = `${underPct}%`;
+
+      const moves = Math.max(1, rise + fall);
+      const risePct = (rise + fall) ? (rise / moves) * 100 : 0;
+      const fallPct = (rise + fall) ? (fall / moves) * 100 : 0;
+      $('risePctText').textContent = `Rise ${risePct.toFixed(1)}%`;
+      $('fallPctText').textContent = `Fall ${fallPct.toFixed(1)}%`;
+      $('riseBar').style.width = `${risePct}%`;
+      $('fallBar').style.width = `${fallPct}%`;
+
+      const sb = Math.max(1, total - 2);
+      const ouPct = total > 2 ? (onlyUp / sb) * 100 : 0;
+      const odPct = total > 2 ? (onlyDn / sb) * 100 : 0;
+      $('onlyUpsPctText').textContent = `Only Ups ${ouPct.toFixed(1)}%`;
+      $('onlyDownsPctText').textContent = `Only Downs ${odPct.toFixed(1)}%`;
+      $('onlyUpsBar').style.width = `${Math.min(100, ouPct * 1.8)}%`;
+      $('onlyDownsBar').style.width = `${Math.min(100, odPct * 1.8)}%`;
+      $('streakBadge').textContent = upStreak > 0 ? `${upStreak}x Up` : dnStreak > 0 ? `${dnStreak}x Down` : 'Flat';
+
+      const tape = $('digitsTape');
+      tape.innerHTML = '';
+      win.slice(-20).reverse().forEach((pt, idx) => {
+        const isE = pt.digit % 2 === 0;
+        const pill = document.createElement('div');
+        pill.className = `flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border font-mono text-xs font-bold ${
+          isE ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300' : 'border-rose-500/40 bg-rose-500/15 text-rose-300'
+        } ${idx === 0 ? 'ring-2 ring-sky-400' : 'opacity-85'}`;
+        pill.textContent = pt.digit;
+        tape.appendChild(pill);
+      });
+    }
+
+    async function executeTrade(mode) {
+      if (!state.authSession) {
+        state.isBotRunning = false;
+        syncBotInputsToUI();
+        return toast('Login Required', 'Connect your Deriv account via OAuth or API Token to trade.', 'warning');
+      }
+      if (state.tradeInFlight) return;
+      const cfg = state.botConfig, m = state.metrics;
+
+      if (cfg.tp > 0 && m.totalPl >= cfg.tp) {
+        state.isBotRunning = false; syncBotInputsToUI();
+        return toast('Take Profit Reached', `Target +$${cfg.tp.toFixed(2)} hit.`, 'success');
+      }
+      if (cfg.sl > 0 && m.totalPl <= -cfg.sl) {
+        state.isBotRunning = false; syncBotInputsToUI();
+        return toast('Stop Loss Reached', `Limit -$${cfg.sl.toFixed(2)} hit.`, 'error');
+      }
+      if (cfg.enableMaxRuns && m.runs >= cfg.maxRuns) {
+        state.isBotRunning = false; syncBotInputsToUI();
+        return toast('Max Runs Completed', `Finished ${cfg.maxRuns} runs.`, 'info');
+      }
+
+      state.tradeInFlight = true;
+      const acc = getActiveAccount();
+      const currency = acc?.currency || 'USD';
+      const stake = Number(Math.max(0.35, m.currentStake).toFixed(2));
+      const pred = m.isRecovery ? cfg.predAfter : cfg.predBefore;
+      const cCfg = state.contractConfig;
+      const catItem = CONTRACT_CATALOG.find((c) => c.type === cCfg.type);
+
+      let apiType = cCfg.type;
+      if (apiType === 'HIGHER') apiType = 'CALL';
+      if (apiType === 'LOWER') apiType = 'PUT';
+
+      const req = { proposal: 1, amount: stake, basis: 'stake', contract_type: apiType, currency };
+      if (state.isLegacy) req.symbol = state.selectedSymbol;
+      else req.underlying_symbol = state.selectedSymbol;
+
+      if (catItem?.accu) {
+        req.growth_rate = cCfg.growthRate;
+        if (cfg.tp > 0) req.limit_order = { take_profit: cfg.tp };
+      } else if (catItem?.mult) {
+        req.multiplier = cCfg.multiplier;
+      } else {
+        req.duration = cCfg.duration;
+        req.duration_unit = cCfg.unit;
+      }
+
+      if (catItem?.pred) req.barrier = String(pred);
+      else if (catItem?.barrier) req.barrier = cCfg.barrier;
+      else if (catItem?.twoBarriers) { req.barrier = cCfg.barrier; req.barrier2 = cCfg.barrier2; }
+
+      const symName = state.symbols.find((s) => s.symbol === state.selectedSymbol)?.name || state.selectedSymbol;
+      const lastTick = state.ticks[state.ticks.length - 1];
+
+      try {
+        const prop = await wsSend(req);
+        const ask = Number(prop.proposal.ask_price || stake);
+        const buy = await wsSend({ buy: prop.proposal.id, price: Math.max(ask, stake) * 1.05 });
+
+        state.trades.unshift({
+          id: `tr_${Date.now()}`,
+          contractId: buy.buy.contract_id,
+          time: new Date().toLocaleTimeString(),
+          symbolName: symName,
+          contractLabel: catItem?.label || cCfg.type,
+          entryDigit: lastTick?.digit,
+          prediction: catItem?.pred ? pred : catItem?.barrier ? cCfg.barrier : '-',
+          stake: Number(buy.buy.buy_price || stake),
+          payout: Number(prop.proposal.payout || 0),
+          profitLoss: 0,
+          status: 'Pending',
+          currency,
+        });
+        state.trades = state.trades.slice(0, 200);
+        renderMetricsAndTrades();
+
+        if (mode === 'auto') toast(`Auto-Trade Fired (${catItem?.label || cCfg.type})`, `${symName} • Stake ${stake.toFixed(2)} ${currency}`, 'info');
+        await wsSend({ proposal_open_contract: 1, contract_id: buy.buy.contract_id, subscribe: 1 });
+      } catch (err) {
+        state.tradeInFlight = false;
+        toast('Trade Error', err.message, 'error');
+        if (mode === 'auto') { state.isBotRunning = false; syncBotInputsToUI(); }
+      }
+    }
+
+    function getActiveAccount() {
+      return state.authSession?.accounts.find((a) => a.accountId === state.authSession.activeAccountId) || null;
+    }
+
+    async function initiateOAuth() {
+      if (!CONFIG.OAUTH_CLIENT_ID || CONFIG.OAUTH_CLIENT_ID === 'YOUR_OAUTH_CLIENT_ID') {
+        toast('OAuth Client ID Not Set', 'Opening API Token modal so you can connect immediately, or set OAUTH_CLIENT_ID in index.html.', 'warning');
+        openSettingsModal();
+        return;
+      }
+      if (!window.crypto?.subtle) {
+        toast('HTTPS Required for OAuth PKCE', 'Host this file on https:// for OAuth, or connect via API Token now.', 'warning');
+        openSettingsModal();
+        return;
+      }
+      const arr = crypto.getRandomValues(new Uint8Array(48));
+      const verifier = Array.from(arr, (b) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~'[b % 66]).join('');
+      const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+      const challenge = btoa(String.fromCharCode(...new Uint8Array(hash))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+      const st = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+
+      sessionStorage.setItem('pkce_v', verifier);
+      sessionStorage.setItem('oauth_s', st);
+      const u = new URL(CONFIG.OAUTH_AUTH_URL);
+      u.searchParams.set('response_type', 'code');
+      u.searchParams.set('client_id', CONFIG.OAUTH_CLIENT_ID);
+      u.searchParams.set('redirect_uri', CONFIG.REDIRECT_URI);
+      u.searchParams.set('scope', 'trade account_manage');
+      u.searchParams.set('state', st);
+      u.searchParams.set('code_challenge', challenge);
+      u.searchParams.set('code_challenge_method', 'S256');
+      window.location.href = u.toString();
+    }
+
+    async function connectWithToken(token, appId) {
+      const clean = token.trim();
+      const aid = (appId || CONFIG.DERIV_APP_ID).trim();
+      try {
+        const res = await fetch(`${CONFIG.REST_BASE_URL}/trading/v1/options/accounts`, {
+          headers: { Authorization: `Bearer ${clean}`, 'Deriv-App-ID': aid },
+        });
+        if (res.ok) {
+          const j = await res.json();
+          const list = Array.isArray(j) ? j : (j.data || []);
+          if (list.length) {
+            const accounts = list.map((a) => {
+              const id = String(a.account_id || a.id);
+              const isDemo = String(a.account_type || '').toLowerCase() === 'demo' || id.startsWith('DOT') || id.startsWith('VRTC');
+              return { accountId: id, accountType: isDemo ? 'demo' : 'real', currency: a.currency || 'USD', balance: Number(a.balance || 0) };
+            });
+            const def = accounts.find((a) => a.accountType === 'demo') || accounts[0];
+            state.authSession = { method: 'pat', accessToken: clean, appId: aid, accounts, activeAccountId: def.accountId };
+            localStorage.setItem('apex_nexus_auth', JSON.stringify(state.authSession));
+            await connectAuthenticatedWs(def.accountId);
+            return;
+          }
+        }
+      } catch {}
+
+      state.authSession = {
+        method: 'legacy',
+        accessToken: clean,
+        appId: aid,
+        accounts: [{ accountId: 'TOKEN', accountType: 'demo', currency: 'USD', balance: 0 }],
+        activeAccountId: 'TOKEN',
+      };
+      await connectAuthenticatedWs('TOKEN');
+      localStorage.setItem('apex_nexus_auth', JSON.stringify(state.authSession));
+    }
+
+    async function connectAuthenticatedWs(accountId) {
+      const s = state.authSession;
+      const acc = s.accounts.find((a) => a.accountId === accountId);
+      state.manualClose = true;
+      if (s.method === 'legacy') {
+        await connectWs(`${CONFIG.WS_LEGACY_URL}?app_id=${s.appId || CONFIG.DERIV_APP_ID}`, true);
+        const auth = await wsSend({ authorize: s.accessToken });
+        const list = (auth.authorize.account_list || []).map((a) => ({
+          accountId: a.loginid,
+          accountType: a.is_virtual ? 'demo' : 'real',
+          currency: a.currency || 'USD',
+          balance: a.loginid === auth.authorize.loginid ? Number(auth.authorize.balance) : 0,
+        }));
+        if (list.length) s.accounts = list;
+        s.activeAccountId = auth.authorize.loginid;
+        state.connectionMode = auth.authorize.is_virtual ? 'demo' : 'real';
+      } else {
+        const headers = { Authorization: `Bearer ${s.accessToken}` };
+        if (s.method === 'pat' && s.appId) headers['Deriv-App-ID'] = s.appId;
+        const otpRes = await fetch(`${CONFIG.REST_BASE_URL}/trading/v1/options/accounts/${encodeURIComponent(accountId)}/otp`, { method: 'POST', headers });
+        if (!otpRes.ok) throw new Error('OTP WebSocket request failed.');
+        const otpJson = await otpRes.json();
+        await connectWs(otpJson.data?.url || otpJson.url, false);
+        state.connectionMode = acc?.accountType || 'demo';
+      }
+      wsSend({ balance: 1, subscribe: 1 }).catch(() => {});
+      loadWorkspace();
+      renderHeaderAuth();
+      await loadSymbolsAndSubscribe();
+      toast('Authenticated', `Connected to ${s.activeAccountId}`, 'success');
+    }
+
+    async function logout() {
+      state.isBotRunning = false;
+      state.tradeInFlight = false;
+      state.authSession = null;
+      localStorage.removeItem('apex_nexus_auth');
+      state.connectionMode = 'public';
+      loadWorkspace();
+      renderHeaderAuth();
+      await connectPublic();
+      toast('Logged Out', 'Switched back to public market stream.', 'info');
+    }
+
+    function renderHeaderAuth() {
+      const area = $('headerAuthArea');
+      if (!state.authSession) {
+        area.innerHTML = `
+          <a href="${esc(CONFIG.AFFILIATE_SIGNUP_URL)}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-amber-400/50 bg-gradient-to-r from-amber-500/20 to-amber-600/10 px-4 py-2 text-xs font-semibold text-amber-300 transition hover:border-amber-400">Create Deriv Account ↗</a>
+          <button id="btnOAuthLogin" class="rounded-lg bg-gradient-to-r from-sky-500 to-blue-600 px-4 py-2 text-xs font-semibold text-white shadow-[0_0_20px_rgba(14,165,233,0.35)] hover:from-sky-400">Log in with Deriv</button>
+          <button id="btnOpenSettings" class="rounded-lg border border-slate-700/80 bg-[#0B1120] px-3 py-2 text-xs font-medium text-slate-300 hover:border-sky-500/50">API Token</button>
+        `;
+        $('btnOAuthLogin').onclick = initiateOAuth;
+        $('btnOpenSettings').onclick = openSettingsModal;
+      } else {
+        const acc = getActiveAccount();
+        const opts = state.authSession.accounts.map((a) =>
+          `<option value="${esc(a.accountId)}" ${a.accountId === acc?.accountId ? 'selected' : ''}>${a.accountType.toUpperCase()} • ${esc(a.accountId)} (${esc(a.currency)})</option>`
+        ).join('');
+        const isReal = acc?.accountType === 'real';
+        area.innerHTML = `
+          <select id="accountSwitcher" class="rounded-lg border border-slate-700 bg-[#0B1120] px-3 py-2 text-xs font-semibold text-white outline-none">${opts}</select>
+          <div class="flex items-center gap-2 rounded-lg border px-3.5 py-1.5 ${isReal ? 'border-amber-500/40 bg-amber-500/10' : 'border-sky-500/40 bg-sky-500/10'}">
+            <div>
+              <div class="text-[10px] uppercase text-slate-400">${esc(acc?.accountType || 'demo')} Balance</div>
+              <div class="font-mono text-sm font-bold text-white">${Number(acc?.balance || 0).toFixed(2)} <span class="${isReal ? 'text-amber-300' : 'text-sky-300'}">${esc(acc?.currency || 'USD')}</span></div>
+            </div>
+          </div>
+          <button id="btnOpenSettings" class="rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-2 text-xs text-slate-300 hover:text-white">⚙</button>
+          <button id="btnLogout" class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20">Log Out</button>
+        `;
+        $('accountSwitcher').onchange = async (e) => {
+          state.authSession.activeAccountId = e.target.value;
+          localStorage.setItem('apex_nexus_auth', JSON.stringify(state.authSession));
+          await connectAuthenticatedWs(e.target.value);
+        };
+        $('btnOpenSettings').onclick = openSettingsModal;
+        $('btnLogout').onclick = logout;
+      }
+      $('guestTradeWarning').classList.toggle('hidden', Boolean(state.authSession));
+    }
+
+    function syncBotInputsToUI() {
+      const cfg = state.botConfig, m = state.metrics;
+      const cur = getActiveAccount()?.currency || 'USD';
+      $('inputStake').value = cfg.stake;
+      $('inputMartingale').value = cfg.martingale;
+      $('inputPredBefore').value = cfg.predBefore;
+      $('inputPredAfter').value = cfg.predAfter;
+      $('inputTp').value = cfg.tp;
+      $('inputSl').value = cfg.sl;
+      $('inputMaxRuns').value = cfg.maxRuns;
+      $('inputMaxRuns').disabled = !cfg.enableMaxRuns;
+      $('maxRunsLabel').textContent = `Number of Runs ${cfg.enableMaxRuns ? '(Capped)' : '(Continuous ∞)'}`;
+      $('toggleMaxRuns').className = `relative inline-flex h-6 w-11 items-center rounded-full transition ${cfg.enableMaxRuns ? 'bg-amber-500' : 'bg-slate-700'}`;
+      $('maxRunsKnob').className = `inline-block h-4 w-4 transform rounded-full bg-white transition ${cfg.enableMaxRuns ? 'translate-x-6' : 'translate-x-1'}`;
+
+      $('toggleAutoTrade').className = `relative inline-flex h-6 w-11 items-center rounded-full transition ${cfg.autoTrade ? 'bg-sky-500' : 'bg-slate-700'}`;
+      $('autoTradeKnob').className = `inline-block h-4 w-4 transform rounded-full bg-white transition ${cfg.autoTrade ? 'translate-x-6' : 'translate-x-1'}`;
+
+      const grid = $('searchNumberGrid');
+      grid.innerHTML = '';
+      for (let i = 0; i <= 9; i++) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.textContent = i;
+        b.className = `rounded-lg py-1.5 font-mono text-xs font-bold transition ${cfg.searchNumber === i ? 'bg-sky-500 text-white shadow-[0_0_12px_rgba(56,189,248,0.4)]' : 'bg-[#0B1120] text-slate-400 hover:bg-slate-800'}`;
+        b.onclick = () => { cfg.searchNumber = i; saveWorkspace(); syncBotInputsToUI(); };
+        grid.appendChild(b);
+      }
+
+      const pred = m.isRecovery ? cfg.predAfter : cfg.predBefore;
+      $('recoveryLabel').textContent = m.isRecovery ? 'Recovery Mode Active' : 'Baseline Mode Active';
+      $('recoveryDetail').textContent = `Pred: ${pred} • Stake: ${m.currentStake.toFixed(2)} ${cur}`;
+      $('recoveryBanner').className = `mb-4 flex items-center justify-between rounded-xl border px-3.5 py-2 text-xs ${m.isRecovery ? 'border-amber-500/40 bg-amber-500/10 text-amber-300' : 'border-sky-500/25 bg-sky-500/10 text-sky-300'}`;
+
+      const btn = $('btnStartStopBot');
+      btn.textContent = state.isBotRunning ? 'Stop Bot' : 'Start Bot';
+      btn.className = state.isBotRunning
+        ? 'rounded-xl bg-gradient-to-r from-rose-600 to-red-600 py-3 text-xs font-bold text-white shadow-[0_0_20px_rgba(244,63,94,0.3)]'
+        : 'rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 py-3 text-xs font-bold text-white shadow-[0_0_20px_rgba(14,165,233,0.3)]';
+      $('botSubStatus').textContent = state.isBotRunning ? `Armed • Waiting for digit ${cfg.searchNumber}` : 'Configure parameters & arm bot';
+    }
+
+    function renderMetricsAndTrades() {
+      const m = state.metrics, cfg = state.botConfig;
+      const cur = getActiveAccount()?.currency || 'USD';
+      const wr = m.runs ? (m.wins / m.runs) * 100 : 0;
+
+      $('metricPl').textContent = `${m.totalPl >= 0 ? '+' : ''}${m.totalPl.toFixed(2)} ${cur}`;
+      $('metricPl').className = `mt-2 font-mono text-xl font-bold ${m.totalPl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+      $('metricRuns').textContent = `${m.runs} / ${cfg.enableMaxRuns ? cfg.maxRuns : '∞'}`;
+      $('metricWins').textContent = m.wins;
+      $('metricLosses').textContent = m.losses;
+      $('metricWinRate').textContent = `${wr.toFixed(1)}%`;
+      $('metricStake').textContent = `${m.currentStake.toFixed(2)} ${cur}`;
+      $('tradeCountBadge').textContent = state.trades.length;
+
+      const body = $('tradeTableBody');
+      if (!state.trades.length) {
+        body.innerHTML = '<tr><td colspan="8" class="py-10 text-center text-slate-500">No trades recorded yet.</td></tr>';
+        return;
+      }
+      body.innerHTML = state.trades.map((tr) => `
+        <tr class="hover:bg-slate-800/30">
+          <td class="whitespace-nowrap px-4 py-2.5 font-mono text-slate-300">${esc(tr.time)}</td>
+          <td class="whitespace-nowrap px-4 py-2.5 font-medium text-white">${esc(tr.symbolName)}</td>
+          <td class="whitespace-nowrap px-4 py-2.5 text-sky-300">${esc(tr.contractLabel)}</td>
+          <td class="whitespace-nowrap px-4 py-2.5 font-mono text-slate-200">Digit ${tr.entryDigit ?? '-'} / Pred ${esc(tr.prediction)}</td>
+          <td class="whitespace-nowrap px-4 py-2.5 text-right font-mono text-slate-200">${tr.stake.toFixed(2)} ${esc(tr.currency)}</td>
+          <td class="whitespace-nowrap px-4 py-2.5 text-right font-mono text-slate-300">${tr.payout.toFixed(2)}</td>
+          <td class="whitespace-nowrap px-4 py-2.5 text-right font-mono font-bold ${tr.status === 'Pending' ? 'text-slate-400' : tr.profitLoss >= 0 ? 'text-emerald-400' : 'text-rose-400'}">${tr.status === 'Pending' ? '...' : (tr.profitLoss >= 0 ? '+' : '') + tr.profitLoss.toFixed(2)}</td>
+          <td class="whitespace-nowrap px-4 py-2.5 text-center"><span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${tr.status === 'Won' ? 'bg-emerald-500/15 text-emerald-300' : tr.status === 'Lost' ? 'bg-rose-500/15 text-rose-300' : 'bg-amber-500/15 text-amber-300'}">${esc(tr.status)}</span></td>
+        </tr>
+      `).join('');
+    }
+
+    function openSettingsModal() {
+      $('modalAffiliateLink').href = CONFIG.AFFILIATE_SIGNUP_URL;
+      $('modalErrorBox').classList.add('hidden');
+      $('settingsModal').classList.remove('hidden');
+      $('settingsModal').classList.add('flex');
+    }
+    function closeSettingsModal() {
+      $('settingsModal').classList.add('hidden');
+      $('settingsModal').classList.remove('flex');
+    }
+
+    $('marketSelect').onchange = (e) => { state.selectedSymbol = e.target.value; subscribeMarketData(); };
+    $('contractTypeSelect').onchange = (e) => { state.contractConfig.type = e.target.value; renderContractSelectors(); };
+    $('durationInput').oninput = (e) => { state.contractConfig.duration = Math.max(1, Number(e.target.value) || 1); };
+    $('durationUnitSelect').onchange = (e) => { state.contractConfig.unit = e.target.value; };
+
+    $('btnModeArea').onclick = () => {
+      state.chartMode = 'area';
+      $('btnModeArea').className = 'rounded-md bg-sky-500/20 px-2.5 py-1 text-xs font-medium text-sky-300';
+      $('btnModeCandles').className = 'rounded-md px-2.5 py-1 text-xs font-medium text-slate-400 hover:text-white';
+      $('timeframeGroup').classList.add('hidden');
+      subscribeMarketData();
+    };
+    $('btnModeCandles').onclick = () => {
+      state.chartMode = 'candles';
+      $('btnModeCandles').className = 'rounded-md bg-sky-500/20 px-2.5 py-1 text-xs font-medium text-sky-300';
+      $('btnModeArea').className = 'rounded-md px-2.5 py-1 text-xs font-medium text-slate-400 hover:text-white';
+      $('timeframeGroup').classList.remove('hidden');
+      $('timeframeGroup').classList.add('flex');
+      subscribeMarketData();
+    };
+    document.querySelectorAll('.tf-btn').forEach((b) => {
+      b.onclick = () => {
+        state.candleTf = Number(b.dataset.tf);
+        document.querySelectorAll('.tf-btn').forEach((x) => x.className = 'tf-btn rounded-md px-2 py-1 font-mono text-[11px] font-semibold text-slate-400');
+        b.className = 'tf-btn rounded-md bg-amber-500/20 px-2 py-1 font-mono text-[11px] font-semibold text-amber-300';
+        subscribeMarketData();
+      };
+    });
+    $('btnResizeChart').onclick = () => {
+      state.chartHeightPreset = state.chartHeightPreset === 'compact' ? 'standard' : state.chartHeightPreset === 'standard' ? 'expanded' : 'compact';
+      $('btnResizeChart').textContent = state.chartHeightPreset[0].toUpperCase() + state.chartHeightPreset.slice(1);
+      initChart();
+    };
+    $('btnToggleChart').onclick = () => {
+      state.chartVisible = !state.chartVisible;
+      $('chartWrapper').classList.toggle('hidden', !state.chartVisible);
+      $('btnToggleChart').textContent = state.chartVisible ? 'Hide' : 'Show';
+    };
+
+    document.querySelectorAll('.sample-btn').forEach((b) => {
+      b.onclick = () => {
+        state.sampleSize = Number(b.dataset.sample);
+        document.querySelectorAll('.sample-btn').forEach((x) => x.className = 'sample-btn rounded-lg px-2.5 py-1 font-mono text-xs font-semibold text-slate-400');
+        b.className = 'sample-btn rounded-lg bg-sky-500/20 px-2.5 py-1 font-mono text-xs font-semibold text-sky-300';
+        renderDCirclesAndMeters();
+      };
+    });
+
+    $('toggleAutoTrade').onclick = () => { state.botConfig.autoTrade = !state.botConfig.autoTrade; saveWorkspace(); syncBotInputsToUI(); };
+    $('toggleMaxRuns').onclick = () => { state.botConfig.enableMaxRuns = !state.botConfig.enableMaxRuns; saveWorkspace(); syncBotInputsToUI(); renderMetricsAndTrades(); };
+    $('inputStake').oninput = (e) => {
+      state.botConfig.stake = Math.max(0.35, Number(e.target.value) || 0.35);
+      if (!state.metrics.isRecovery) state.metrics.currentStake = state.botConfig.stake;
+      saveWorkspace(); syncBotInputsToUI(); renderMetricsAndTrades();
+    };
+    $('inputMartingale').oninput = (e) => { state.botConfig.martingale = Math.max(1, Number(e.target.value) || 1); saveWorkspace(); };
+    $('inputPredBefore').oninput = (e) => { state.botConfig.predBefore = Math.min(9, Math.max(0, Number(e.target.value) || 0)); saveWorkspace(); syncBotInputsToUI(); renderDCirclesAndMeters(); };
+    $('inputPredAfter').oninput = (e) => { state.botConfig.predAfter = Math.min(9, Math.max(0, Number(e.target.value) || 0)); saveWorkspace(); syncBotInputsToUI(); renderDCirclesAndMeters(); };
+    $('inputTp').oninput = (e) => { state.botConfig.tp = Math.max(0, Number(e.target.value) || 0); saveWorkspace(); };
+    $('inputSl').oninput = (e) => { state.botConfig.sl = Math.max(0, Number(e.target.value) || 0); saveWorkspace(); };
+    $('inputMaxRuns').oninput = (e) => { state.botConfig.maxRuns = Math.max(1, Number(e.target.value) || 1); saveWorkspace(); renderMetricsAndTrades(); };
+
+    $('btnStartStopBot').onclick = () => {
+      if (!state.authSession) return toast('Login Required', 'Connect your Deriv account first.', 'warning');
+      state.isBotRunning = !state.isBotRunning;
+      syncBotInputsToUI();
+      toast(state.isBotRunning ? 'Bot Started' : 'Bot Stopped', state.isBotRunning ? `Waiting for Search Number ${state.botConfig.searchNumber}` : 'Execution paused.', state.isBotRunning ? 'success' : 'info');
+    };
+    $('btnManualTrade').onclick = () => executeTrade('manual');
+    $('btnResetSession').onclick = () => {
+      state.isBotRunning = false; state.tradeInFlight = false;
+      state.trades = [];
+      state.metrics = { totalPl: 0, runs: 0, wins: 0, losses: 0, currentStake: state.botConfig.stake, isRecovery: false };
+      saveWorkspace(); syncBotInputsToUI(); renderMetricsAndTrades();
+      toast('Session Reset', 'Trade history and Martingale reset.', 'info');
+    };
+
+    $('btnClearTrades').onclick = () => { state.trades = []; saveWorkspace(); renderMetricsAndTrades(); };
+    $('btnExportCsv').onclick = () => {
+      const csv = 'Time,Symbol,Contract,Entry,Prediction,Stake,Payout,P/L,Status\n' + state.trades.map((t) =>
+        `${t.time},"${t.symbolName}",${t.contractLabel},${t.entryDigit ?? ''},${t.prediction},${t.stake},${t.payout},${t.profitLoss},${t.status}`
+      ).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = `deriv-trades-${Date.now()}.csv`;
+      a.click();
+    };
+
+    $('btnCloseModal').onclick = closeSettingsModal;
+    $('btnCancelModal').onclick = closeSettingsModal;
+    $('tokenForm').onsubmit = async (e) => {
+      e.preventDefault();
+      $('modalErrorBox').classList.add('hidden');
+      try {
+        await connectWithToken($('modalTokenInput').value, $('modalAppIdInput').value);
+        $('modalTokenInput').value = '';
+        closeSettingsModal();
+      } catch (err) {
+        $('modalErrorBox').textContent = err.message;
+        $('modalErrorBox').classList.remove('hidden');
+      }
+    };
+
+    async function connectPublic() {
+      state.connectionMode = 'public';
+      try {
+        await connectWs(CONFIG.WS_PUBLIC_URL, false);
+      } catch {
+        await connectWs(`${CONFIG.WS_LEGACY_URL}?app_id=${CONFIG.DERIV_APP_ID}`, true);
+      }
+      await loadSymbolsAndSubscribe();
+    }
+
+    (async function boot() {
+      renderHeaderAuth();
+      loadWorkspace();
+
+      const params = new URLSearchParams(window.location.search);
+      const code = params.get('code'), retState = params.get('state');
+      if (code && retState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+        try {
+          const savedState = sessionStorage.getItem('oauth_s');
+          const verifier = sessionStorage.getItem('pkce_v');
+          if (!savedState || retState !== savedState || !verifier) throw new Error('OAuth state mismatch.');
+          const res = await fetch(CONFIG.OAUTH_TOKEN_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ grant_type: 'authorization_code', client_id: CONFIG.OAUTH_CLIENT_ID, code, code_verifier: verifier, redirect_uri: CONFIG.REDIRECT_URI }),
+          });
+          const tok = await res.json();
+          if (!res.ok) throw new Error(tok.error_description || 'Token exchange failed');
+          const accRes = await fetch(`${CONFIG.REST_BASE_URL}/trading/v1/options/accounts`, { headers: { Authorization: `Bearer ${tok.access_token}` } });
+          const accJson = await accRes.json();
+          const list = (Array.isArray(accJson) ? accJson : accJson.data || []).map((a) => {
+            const id = String(a.account_id || a.id);
+            const isDemo = String(a.account_type || '').toLowerCase() === 'demo' || id.startsWith('DOT') || id.startsWith('VRTC');
+            return { accountId: id, accountType: isDemo ? 'demo' : 'real', currency: a.currency || 'USD', balance: Number(a.balance || 0) };
+          });
+          const def = list.find((a) => a.accountType === 'demo') || list[0];
+          state.authSession = { method: 'oauth', accessToken: tok.access_token, accounts: list, activeAccountId: def.accountId };
+          localStorage.setItem('apex_nexus_auth', JSON.stringify(state.authSession));
+          await connectAuthenticatedWs(def.accountId);
+          return;
+        } catch (err) {
+          toast('OAuth Error', err.message, 'error');
+        }
+      }
+
+      try {
+        const saved = JSON.parse(localStorage.getItem('apex_nexus_auth') || 'null');
+        if (saved?.accessToken) {
+          state.authSession = saved;
+          await connectAuthenticatedWs(saved.activeAccountId);
+          return;
+        }
+      } catch {}
+
+      await connectPublic().catch((err) => toast('Connection Error', err.message, 'error'));
+    })();
+  </script>
+</body>
+</html>
